@@ -5,7 +5,6 @@
 
 import binascii
 import os
-import typing
 
 import pytest
 
@@ -21,6 +20,7 @@ from cryptography.hazmat.decrepit.ciphers import (
 )
 from cryptography.hazmat.primitives import hashes, hmac, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.asymmetric import utils as asym_utils
 from cryptography.hazmat.primitives.ciphers import (
     BlockCipherAlgorithm,
     Cipher,
@@ -45,6 +45,13 @@ def _load_all_params(path, file_names, param_loader):
             load_vectors_from_file(os.path.join(path, file_name), param_loader)
         )
     return all_params
+
+
+def compute_rsa_hash_digest_sha256(backend, msg):
+    oid = binascii.unhexlify(b"3031300d060960864801650304020105000420")
+    h = hashes.Hash(hashes.SHA256(), backend=backend)
+    h.update(binascii.unhexlify(msg))
+    return binascii.hexlify(oid) + binascii.hexlify(h.finalize())
 
 
 def generate_encrypt_test(
@@ -339,8 +346,14 @@ def hkdf_derive_test(backend, algorithm, params):
         backend=backend,
     )
 
-    okm = hkdf.derive(binascii.unhexlify(params["ikm"]))
+    prk = HKDF.extract(
+        algorithm,
+        binascii.unhexlify(params["salt"]) or None,
+        binascii.unhexlify(params["ikm"]),
+    )
+    assert prk == binascii.unhexlify(params["prk"])
 
+    okm = hkdf.derive(binascii.unhexlify(params["ikm"]))
     assert okm == binascii.unhexlify(params["okm"])
 
 
@@ -378,9 +391,7 @@ def generate_kbkdf_counter_mode_test(param_loader, path, file_names):
 
 
 def _kbkdf_hmac_counter_mode_test(backend, prf, ctr_loc, brk_loc, params):
-    supported_hash_algorithms: typing.Dict[
-        str, typing.Type[hashes.HashAlgorithm]
-    ] = {
+    supported_hash_algorithms: dict[str, type[hashes.HashAlgorithm]] = {
         "hmac_sha1": hashes.SHA1,
         "hmac_sha224": hashes.SHA224,
         "hmac_sha256": hashes.SHA256,
@@ -411,9 +422,7 @@ def _kbkdf_hmac_counter_mode_test(backend, prf, ctr_loc, brk_loc, params):
 
 
 def _kbkdf_cmac_counter_mode_test(backend, prf, ctr_loc, brk_loc, params):
-    supported_cipher_algorithms: typing.Dict[
-        str, typing.Type[BlockCipherAlgorithm]
-    ] = {
+    supported_cipher_algorithms: dict[str, type[BlockCipherAlgorithm]] = {
         "cmac_aes128": algorithms.AES,
         "cmac_aes192": algorithms.AES,
         "cmac_aes256": algorithms.AES,
@@ -442,7 +451,11 @@ def _kbkdf_cmac_counter_mode_test(backend, prf, ctr_loc, brk_loc, params):
         break_location=brk_loc,
     )
 
-    ko = ctrkdf.derive(binascii.unhexlify(params["ki"]))
+    ki = binascii.unhexlify(params["ki"])
+    # TripleDES requires 24-byte keys. Expand 16-byte (2-key) to 24-byte.
+    if prf == "cmac_tdes2":
+        ki = ki + ki[:8]
+    ko = ctrkdf.derive(ki)
     assert binascii.hexlify(ko) == params["ko"]
 
 
@@ -487,6 +500,26 @@ def generate_rsa_verification_test(
         for params in all_params:
             with subtests.test():
                 rsa_verification_test(backend, params, hash_alg, pad_factory)
+
+    return test_rsa_verification
+
+
+def generate_rsa_verification_without_digest_test(
+    param_loader, path, file_names, hash_alg, pad_factory
+):
+    def test_rsa_verification(self, backend, subtests):
+        all_params = _load_all_params(path, file_names, param_loader)
+        all_params = [
+            i for i in all_params if i["algorithm"] == hash_alg.name.upper()
+        ]
+        for params in all_params:
+            with subtests.test():
+                params["msg"] = compute_rsa_hash_digest_sha256(
+                    backend, params["msg"]
+                )
+                rsa_verification_test(
+                    backend, params, asym_utils.NoDigestInfo(), pad_factory
+                )
 
     return test_rsa_verification
 

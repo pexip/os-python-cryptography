@@ -35,20 +35,16 @@ ifeq (,$(findstring nodoc, $(DEB_BUILD_OPTIONS)))
 endif
 
 
-override_dh_auto_configure:
+execute_before_dh_auto_configure:
 	$(CARGO) prepare-debian debian/cargo_registry --link-from-system
 	mkdir -p src/rust/target/release
 	ln -sf ../$(DEB_HOST_RUST_TYPE)/release/libcryptography_rust.so src/rust/target/release/libcryptography_rust.so
 	mv Cargo.lock Cargo.lock.orig
 	# needed because we patch Cargo.toml
 	cargo generate-lockfile --offline
-	dh_auto_configure
-
-
-override_dh_dwz:
-	dh_dwz --no-dwz-multifile
 
 
 override_dh_python3:
 	# We patch it out of .dist-info to avoid pkg_resources complaining (#1026537)
-	dh_python3 --depends=cffi
+	dh_python3 -p python3-cryptography --depends=cffi
+	dh_python3 --remaining-packages

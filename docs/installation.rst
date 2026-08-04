@@ -21,30 +21,27 @@ single most common cause of installation problems.
 Supported platforms
 -------------------
 
-Currently we test ``cryptography`` on Python 3.8+ and PyPy3.11 on these
+Currently we test ``cryptography`` on Python 3.9+ and PyPy3.11 on these
 operating systems.
 
-* x86-64 RHEL 8.x
 * x86-64 CentOS Stream 9, 10
 * x86-64 Fedora (latest)
-* x86-64 macOS 13 Ventura
-* ARM64 macOS 14 Sonoma
-* x86-64 Ubuntu 22.04, 24.04, and rolling
+* ARM64 macOS 15 Sequoia
+* x86-64 Ubuntu 22.04, 24.04, 26.04, and rolling
 * ARM64, ARMv7l, and ``ppc64le`` Ubuntu rolling
-* x86-64 Debian Bullseye (11.x), Bookworm (12.x), Trixie (13.x), and
-  Sid (unstable)
+* x86-64 Debian Bookworm (12.x), Trixie (13.x), and Sid (unstable)
 * x86-64 and ARM64 Alpine (latest)
-* 32-bit and 64-bit Python on 64-bit Windows Server 2022
+* 64-bit Python on 64-bit Windows Server 2022
 
 We test compiling with ``clang`` as well as ``gcc`` and use the following
 OpenSSL releases in addition to distribution provided releases from the
 above supported platforms:
 
 * ``OpenSSL 3.0-latest``
-* ``OpenSSL 3.2-latest``
-* ``OpenSSL 3.3-latest``
 * ``OpenSSL 3.4-latest``
 * ``OpenSSL 3.5-latest``
+* ``OpenSSL 3.6-latest``
+* ``OpenSSL 4.0-latest``
 
 We also test against the latest commit of BoringSSL, the latest ``aws-lc`` release,
 and versions of LibreSSL that are receiving security support at the time of a
@@ -65,7 +62,7 @@ just run
 If you prefer to compile it yourself you'll need to have OpenSSL installed.
 You can compile OpenSSL yourself as well or use `a binary distribution`_.
 Be sure to download the proper version for your architecture and Python
-(VC2015 is required for 3.8 and above). Wherever you place your copy of OpenSSL
+(VC2015 is required for 3.9 and above). Wherever you place your copy of OpenSSL
 you'll need to set the ``OPENSSL_DIR`` environment variable to include the
 proper location. For example:
 
@@ -113,8 +110,8 @@ available<installation:Rust>`.
 
     .. warning::
 
-        The Rust available by default in Alpine < 3.19 is older than the minimum
-        supported version. See the :ref:`Rust installation instructions
+        The Rust available by default in Alpine < 3.21 is older than the
+        minimum supported version. See the :ref:`Rust installation instructions
         <installation:Rust>` for information about installing a newer Rust.
 
     .. code-block:: console
@@ -140,10 +137,10 @@ available<installation:Rust>`.
 
     .. warning::
 
-        For RHEL and CentOS you must be on version 8.10 or newer for the command
-        below to install a sufficiently new Rust. If your Rust is less than 1.74.0
-        please see the :ref:`Rust installation instructions <installation:Rust>`
-        for information about installing a newer Rust.
+        For RHEL and CentOS you must be on version 9.6 or newer for the command
+        below to install a sufficiently new Rust. If your Rust is less than
+        1.83.0 please see the :ref:`Rust installation instructions
+        <installation:Rust>` for information about installing a newer Rust.
 
     .. code-block:: console
 
@@ -206,7 +203,7 @@ available from your system package manager.
 Then, paste the following into a shell script. You'll need to populate the
 ``OPENSSL_VERSION`` variable. To do that, visit `openssl.org`_ and find the
 latest non-FIPS release version number, then set the string appropriately. For
-example, for OpenSSL 1.1.1k, use ``OPENSSL_VERSION="1.1.1k"``.
+example, for OpenSSL 3.0.9, use ``OPENSSL_VERSION="3.0.9"``.
 
 When this shell script is complete, you'll find a collection of wheel files in
 a directory called ``wheelhouse``. These wheels can be installed by a
@@ -226,8 +223,8 @@ dependencies.
     . env/bin/activate
     pip install -U setuptools
     pip install -U wheel pip
-    curl -O https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz
-    tar xvf openssl-${OPENSSL_VERSION}.tar.gz
+    curl -LO https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz
+    tar xzvf openssl-${OPENSSL_VERSION}.tar.gz
     cd openssl-${OPENSSL_VERSION}
     ./config no-shared no-ssl2 no-ssl3 -fPIC --prefix=${CWD}/openssl
     make && make install
@@ -324,7 +321,7 @@ Rust
     a Rust toolchain.
 
 Building ``cryptography`` requires having a working Rust toolchain. The current
-minimum supported Rust version is 1.74.0. **This is newer than the Rust some
+minimum supported Rust version is 1.83.0. **This is newer than the Rust some
 package managers ship**, so users may need to install with the
 instructions below.
 

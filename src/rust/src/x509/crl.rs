@@ -2,8 +2,6 @@
 // 2.0, and the BSD License. See the LICENSE file in the root of this repository
 // for complete details.
 
-use std::sync::Arc;
-
 use cryptography_x509::certificate::SerialNumber;
 use cryptography_x509::common::{self, Asn1Read};
 use cryptography_x509::crl::{
@@ -19,7 +17,6 @@ use crate::asn1::{
 };
 use crate::backend::hashes::Hash;
 use crate::error::{CryptographyError, CryptographyResult};
-use crate::utils::cstr_from_literal;
 use crate::x509::{certificate, extensions, sign};
 use crate::{exceptions, types, x509};
 
@@ -46,8 +43,18 @@ pub(crate) fn load_der_x509_crl(
         ));
     }
 
+    if owned.borrow_dependent().tbs_cert_list.signature
+        != owned.borrow_dependent().signature_algorithm
+    {
+        return Err(CryptographyError::from(
+            pyo3::exceptions::PyValueError::new_err(
+                "Inner and outer signature algorithms do not match. This is an invalid CRL.",
+            ),
+        ));
+    }
+
     Ok(CertificateRevocationList {
-        owned: Arc::new(owned),
+        owned,
         revoked_certs: pyo3::sync::PyOnceLock::new(),
         cached_extensions: pyo3::sync::PyOnceLock::new(),
     })
@@ -75,7 +82,7 @@ pub(crate) fn load_pem_x509_crl(
 }
 
 self_cell::self_cell!(
-    struct OwnedCertificateRevocationList {
+    pub(crate) struct OwnedCertificateRevocationList {
         owner: pyo3::Py<pyo3::types::PyBytes>,
         #[covariant]
         dependent: RawCertificateRevocationList,
@@ -84,7 +91,7 @@ self_cell::self_cell!(
 
 #[pyo3::pyclass(frozen, module = "cryptography.hazmat.bindings._rust.x509")]
 pub(crate) struct CertificateRevocationList {
-    owned: Arc<OwnedCertificateRevocationList>,
+    pub(crate) owned: OwnedCertificateRevocationList,
 
     revoked_certs: pyo3::sync::PyOnceLock<Vec<OwnedRevokedCertificate>>,
     cached_extensions: pyo3::sync::PyOnceLock<pyo3::Py<pyo3::PyAny>>,
@@ -97,7 +104,7 @@ impl CertificateRevocationList {
 
     fn revoked_cert(&self, py: pyo3::Python<'_>, idx: usize) -> RevokedCertificate {
         RevokedCertificate {
-            owned: self.revoked_certs.get(py).unwrap()[idx].clone(),
+            owned: self.revoked_certs.get(py).unwrap()[idx].clone_with_py(py),
             cached_extensions: pyo3::sync::PyOnceLock::new(),
         }
     }
@@ -122,18 +129,15 @@ impl CertificateRevocationList {
         self.len()
     }
 
-    fn __iter__(&self) -> CRLIterator {
+    fn __iter__(slf: pyo3::PyRef<'_, Self>) -> CRLIterator {
+        let py = slf.py();
         CRLIterator {
-            contents: OwnedCRLIteratorData::try_new(Arc::clone(&self.owned), |v| {
-                Ok::<_, ()>(
-                    v.borrow_dependent()
-                        .tbs_cert_list
-                        .revoked_certificates
-                        .as_ref()
-                        .map(|v| v.unwrap_read().clone()),
-                )
-            })
-            .unwrap(),
+            contents: map_crl_to_iterator_data(&slf.owned, py, |crl| {
+                crl.tbs_cert_list
+                    .revoked_certificates
+                    .as_ref()
+                    .map(|v| v.unwrap_read().clone())
+            }),
         }
     }
 
@@ -144,16 +148,31 @@ impl CertificateRevocationList {
     ) -> pyo3::PyResult<pyo3::Bound<'p, pyo3::PyAny>> {
         self.revoked_certs.get_or_init(py, || {
             let mut revoked_certs = vec![];
-            let mut it = self.__iter__();
-            while let Some(c) = it.__next__() {
-                revoked_certs.push(c.owned);
+            let mut it_data = map_crl_to_iterator_data(&self.owned, py, |crl| {
+                crl.tbs_cert_list
+                    .revoked_certificates
+                    .as_ref()
+                    .map(|v| v.unwrap_read().clone())
+            });
+            loop {
+                let revoked = try_map_arc_data_mut_crl_iterator(py, &mut it_data, |v| match v {
+                    Some(v) => match v.next() {
+                        Some(revoked) => Ok(revoked),
+                        None => Err(()),
+                    },
+                    None => Err(()),
+                });
+                match revoked {
+                    Ok(owned) => revoked_certs.push(owned),
+                    Err(()) => break,
+                }
             }
             revoked_certs
         });
 
         if idx.is_instance_of::<pyo3::types::PySlice>() {
             let indices = idx
-                .downcast::<pyo3::types::PySlice>()?
+                .cast::<pyo3::types::PySlice>()?
                 .indices(self.len().try_into().unwrap())?;
             let result = pyo3::types::PyList::empty(py);
             for i in (indices.start..indices.stop).step_by(indices.step.try_into().unwrap()) {
@@ -232,11 +251,11 @@ impl CertificateRevocationList {
     fn public_bytes<'p>(
         &self,
         py: pyo3::Python<'p>,
-        encoding: pyo3::Bound<'p, pyo3::PyAny>,
+        encoding: crate::serialization::Encoding,
     ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
         let result = asn1::write_single(self.owned.borrow_dependent())?;
 
-        encode_der_data(py, "X509 CRL".to_string(), result, &encoding)
+        encode_der_data(py, "X509 CRL".to_string(), result, encoding)
     }
 
     #[getter]
@@ -257,7 +276,7 @@ impl CertificateRevocationList {
         py: pyo3::Python<'p>,
     ) -> pyo3::PyResult<pyo3::Bound<'p, pyo3::PyAny>> {
         let warning_cls = types::DEPRECATED_IN_42.get(py)?;
-        let message = cstr_from_literal!("Properties that return a naïve datetime object have been deprecated. Please switch to next_update_utc.");
+        let message = c"Properties that return a naïve datetime object have been deprecated. Please switch to next_update_utc.";
         pyo3::PyErr::warn(py, &warning_cls, message, 1)?;
         match &self.owned.borrow_dependent().tbs_cert_list.next_update {
             Some(t) => x509::datetime_to_py(py, t.as_datetime()),
@@ -282,7 +301,7 @@ impl CertificateRevocationList {
         py: pyo3::Python<'p>,
     ) -> pyo3::PyResult<pyo3::Bound<'p, pyo3::PyAny>> {
         let warning_cls = types::DEPRECATED_IN_42.get(py)?;
-        let message = cstr_from_literal!("Properties that return a naïve datetime object have been deprecated. Please switch to last_update_utc.");
+        let message = c"Properties that return a naïve datetime object have been deprecated. Please switch to last_update_utc.";
         pyo3::PyErr::warn(py, &warning_cls, message, 1)?;
         x509::datetime_to_py(
             py,
@@ -380,27 +399,22 @@ impl CertificateRevocationList {
         serial: pyo3::Bound<'_, pyo3::types::PyInt>,
     ) -> pyo3::PyResult<Option<RevokedCertificate>> {
         let serial_bytes = py_uint_to_big_endian_bytes(py, serial)?;
-        let owned = OwnedRevokedCertificate::try_new(Arc::clone(&self.owned), |v| {
-            let certs = match &v.borrow_dependent().tbs_cert_list.revoked_certificates {
-                Some(certs) => certs.unwrap_read().clone(),
-                None => return Err(()),
-            };
+
+        // Use try_map_crl_to_revoked_cert to soundly extract the certificate
+        let owned = try_map_crl_to_revoked_cert(&self.owned, py, |crl| {
+            let certs = crl.tbs_cert_list.revoked_certificates.as_ref()?;
 
             // TODO: linear scan. Make a hash or bisect!
-            for cert in certs {
-                if serial_bytes == cert.user_certificate.as_bytes() {
-                    return Ok(cert);
-                }
-            }
-            Err(())
+            certs
+                .unwrap_read()
+                .clone()
+                .find(|cert| serial_bytes == cert.user_certificate.as_bytes())
         });
-        match owned {
-            Ok(o) => Ok(Some(RevokedCertificate {
-                owned: o,
-                cached_extensions: pyo3::sync::PyOnceLock::new(),
-            })),
-            Err(()) => Ok(None),
-        }
+
+        Ok(owned.map(|o| RevokedCertificate {
+            owned: o,
+            cached_extensions: pyo3::sync::PyOnceLock::new(),
+        }))
     }
 
     fn is_signature_valid<'p>(
@@ -408,12 +422,6 @@ impl CertificateRevocationList {
         py: pyo3::Python<'p>,
         public_key: pyo3::Bound<'p, pyo3::PyAny>,
     ) -> CryptographyResult<bool> {
-        if slf.owned.borrow_dependent().tbs_cert_list.signature
-            != slf.owned.borrow_dependent().signature_algorithm
-        {
-            return Ok(false);
-        };
-
         // Error on invalid public key -- below we treat any error as just
         // being an invalid signature.
         sign::identify_public_key_type(py, public_key.clone())?;
@@ -432,7 +440,7 @@ impl CertificateRevocationList {
 type RawCRLIterator<'a> = Option<asn1::SequenceOf<'a, crl::RevokedCertificate<'a>>>;
 self_cell::self_cell!(
     struct OwnedCRLIteratorData {
-        owner: Arc<OwnedCertificateRevocationList>,
+        owner: pyo3::Py<pyo3::types::PyBytes>,
 
         #[covariant]
         dependent: RawCRLIterator,
@@ -446,20 +454,94 @@ struct CRLIterator {
 
 // Open-coded implementation of the API discussed in
 // https://github.com/joshua-maros/ouroboros/issues/38
+fn map_crl_to_iterator_data<F>(
+    source: &OwnedCertificateRevocationList,
+    py: pyo3::Python<'_>,
+    f: F,
+) -> OwnedCRLIteratorData
+where
+    F: for<'a> FnOnce(
+        &'a RawCertificateRevocationList<'a>,
+    ) -> Option<asn1::SequenceOf<'a, crl::RevokedCertificate<'a>>>,
+{
+    OwnedCRLIteratorData::new(source.borrow_owner().clone_ref(py), |_| {
+        // SAFETY: This is safe because cloning the PyBytes Py<> ensures the data is
+        // alive, but Rust doesn't understand the lifetime relationship it
+        // produces.
+        f(unsafe {
+            std::mem::transmute::<
+                &RawCertificateRevocationList<'_>,
+                &RawCertificateRevocationList<'_>,
+            >(source.borrow_dependent())
+        })
+    })
+}
+
+// Open-coded implementation of the API discussed in
+// https://github.com/joshua-maros/ouroboros/issues/38
+fn try_map_crl_to_revoked_cert<F>(
+    source: &OwnedCertificateRevocationList,
+    py: pyo3::Python<'_>,
+    f: F,
+) -> Option<OwnedRevokedCertificate>
+where
+    F: for<'a> FnOnce(&'a RawCertificateRevocationList<'a>) -> Option<RawRevokedCertificate<'a>>,
+{
+    OwnedRevokedCertificate::try_new(source.borrow_owner().clone_ref(py), |_| {
+        // SAFETY: This is safe because cloning the PyBytes Py<> ensures the data is
+        // alive, but Rust doesn't understand the lifetime relationship it
+        // produces.
+        match f(unsafe {
+            std::mem::transmute::<
+                &RawCertificateRevocationList<'_>,
+                &RawCertificateRevocationList<'_>,
+            >(source.borrow_dependent())
+        }) {
+            Some(cert) => Ok(cert),
+            None => Err(()),
+        }
+    })
+    .ok()
+}
+
+// Open-coded implementation of the API discussed in
+// https://github.com/joshua-maros/ouroboros/issues/38
+fn map_revoked_cert<F>(
+    source: &OwnedRevokedCertificate,
+    py: pyo3::Python<'_>,
+    f: F,
+) -> OwnedRevokedCertificate
+where
+    F: for<'a> FnOnce(&'a crl::RevokedCertificate<'a>) -> crl::RevokedCertificate<'a>,
+{
+    OwnedRevokedCertificate::new(source.borrow_owner().clone_ref(py), |_| {
+        // SAFETY: This is safe because cloning the PyBytes Py<> ensures the data is
+        // alive, but Rust doesn't understand the lifetime relationship it
+        // produces.
+        f(unsafe {
+            std::mem::transmute::<&crl::RevokedCertificate<'_>, &crl::RevokedCertificate<'_>>(
+                source.borrow_dependent(),
+            )
+        })
+    })
+}
+
+// Open-coded implementation of the API discussed in
+// https://github.com/joshua-maros/ouroboros/issues/38
 fn try_map_arc_data_mut_crl_iterator<E>(
+    py: pyo3::Python<'_>,
     it: &mut OwnedCRLIteratorData,
     f: impl for<'this> FnOnce(
-        &'this OwnedCertificateRevocationList,
         &mut Option<asn1::SequenceOf<'this, crl::RevokedCertificate<'this>>>,
     ) -> Result<crl::RevokedCertificate<'this>, E>,
 ) -> Result<OwnedRevokedCertificate, E> {
-    OwnedRevokedCertificate::try_new(Arc::clone(it.borrow_owner()), |inner_it| {
+    OwnedRevokedCertificate::try_new(it.borrow_owner().clone_ref(py), |_pybytes| {
         it.with_dependent_mut(|_, value| {
-            // SAFETY: This is safe because `Arc::clone` ensures the data is
+            // SAFETY: This is safe because cloning the PyBytes Py<> ensures the data is
             // alive, but Rust doesn't understand the lifetime relationship it
             // produces. Open-coded implementation of the API discussed in
             // https://github.com/joshua-maros/ouroboros/issues/38
-            f(inner_it, unsafe {
+            f(unsafe {
                 std::mem::transmute::<
                     &mut Option<asn1::SequenceOf<'_, crl::RevokedCertificate<'_>>>,
                     &mut Option<asn1::SequenceOf<'_, crl::RevokedCertificate<'_>>>,
@@ -482,8 +564,8 @@ impl CRLIterator {
         slf
     }
 
-    fn __next__(&mut self) -> Option<RevokedCertificate> {
-        let revoked = try_map_arc_data_mut_crl_iterator(&mut self.contents, |_data, v| match v {
+    fn __next__(&mut self, py: pyo3::Python<'_>) -> Option<RevokedCertificate> {
+        let revoked = try_map_arc_data_mut_crl_iterator(py, &mut self.contents, |v| match v {
             Some(v) => match v.next() {
                 Some(revoked) => Ok(revoked),
                 None => Err(()),
@@ -500,21 +582,15 @@ impl CRLIterator {
 
 self_cell::self_cell!(
     struct OwnedRevokedCertificate {
-        owner: Arc<OwnedCertificateRevocationList>,
+        owner: pyo3::Py<pyo3::types::PyBytes>,
         #[covariant]
         dependent: RawRevokedCertificate,
     }
 );
 
-impl Clone for OwnedRevokedCertificate {
-    fn clone(&self) -> OwnedRevokedCertificate {
-        // SAFETY: This is safe because `Arc::clone` ensures the data is
-        // alive, but Rust doesn't understand the lifetime relationship it
-        // produces. Open-coded implementation of the API discussed in
-        // https://github.com/joshua-maros/ouroboros/issues/38
-        OwnedRevokedCertificate::new(Arc::clone(self.borrow_owner()), |_| unsafe {
-            std::mem::transmute(self.borrow_dependent().clone())
-        })
+impl OwnedRevokedCertificate {
+    fn clone_with_py(&self, py: pyo3::Python<'_>) -> OwnedRevokedCertificate {
+        map_revoked_cert(self, py, |cert| cert.clone())
     }
 }
 
@@ -543,7 +619,7 @@ impl RevokedCertificate {
         py: pyo3::Python<'p>,
     ) -> pyo3::PyResult<pyo3::Bound<'p, pyo3::PyAny>> {
         let warning_cls = types::DEPRECATED_IN_42.get(py)?;
-        let message = cstr_from_literal!("Properties that return a naïve datetime object have been deprecated. Please switch to revocation_date_utc.");
+        let message = c"Properties that return a naïve datetime object have been deprecated. Please switch to revocation_date_utc.";
         pyo3::PyErr::warn(py, &warning_cls, message, 1)?;
         x509::datetime_to_py(
             py,
@@ -623,6 +699,46 @@ pub fn parse_crl_entry_ext<'p>(
 }
 
 #[pyo3::pyfunction]
+pub(crate) fn create_revoked_certificate(
+    py: pyo3::Python<'_>,
+    builder: &pyo3::Bound<'_, pyo3::PyAny>,
+) -> CryptographyResult<RevokedCertificate> {
+    let serial_number = builder
+        .getattr(pyo3::intern!(py, "_serial_number"))?
+        .extract()?;
+    let py_revocation_date = builder
+        .getattr(pyo3::intern!(py, "_revocation_date"))?
+        .extract()?;
+
+    let ka_vec = cryptography_keepalive::KeepAlive::new();
+    let ka_bytes = cryptography_keepalive::KeepAlive::new();
+    let serial_bytes = py_uint_to_big_endian_bytes(py, serial_number)?;
+
+    let revoked_cert = crl::RevokedCertificate {
+        user_certificate: SerialNumber::new(&serial_bytes).unwrap(),
+        revocation_date: x509::certificate::time_from_py(py, &py_revocation_date)?,
+        raw_crl_entry_extensions: x509::common::encode_extensions(
+            py,
+            &ka_vec,
+            &ka_bytes,
+            &builder.getattr(pyo3::intern!(py, "_extensions"))?,
+            extensions::encode_extension,
+        )?,
+    };
+
+    let data = asn1::write_single(&revoked_cert)?;
+    let owned =
+        OwnedRevokedCertificate::try_new(pyo3::types::PyBytes::new(py, &data).unbind(), |data| {
+            asn1::parse_single(data.as_bytes(py))
+        })?;
+
+    Ok(RevokedCertificate {
+        owned,
+        cached_extensions: pyo3::sync::PyOnceLock::new(),
+    })
+}
+
+#[pyo3::pyfunction]
 pub(crate) fn create_x509_crl(
     py: pyo3::Python<'_>,
     builder: &pyo3::Bound<'_, pyo3::PyAny>,
@@ -637,38 +753,26 @@ pub(crate) fn create_x509_crl(
         hash_algorithm.to_owned(),
         rsa_padding.to_owned(),
     )?;
-    let mut revoked_certs = vec![];
     let ka_vec = cryptography_keepalive::KeepAlive::new();
     let ka_bytes = cryptography_keepalive::KeepAlive::new();
-    for py_revoked_cert in builder
+
+    let py_revoked_certs: Vec<pyo3::Bound<'_, RevokedCertificate>> = builder
         .getattr(pyo3::intern!(py, "_revoked_certificates"))?
-        .try_iter()?
-    {
-        let py_revoked_cert = py_revoked_cert?;
-        let serial_number = py_revoked_cert
-            .getattr(pyo3::intern!(py, "serial_number"))?
-            .extract()?;
-        let py_revocation_date =
-            py_revoked_cert.getattr(pyo3::intern!(py, "revocation_date_utc"))?;
-        let serial_bytes = ka_bytes.add(py_uint_to_big_endian_bytes(py, serial_number)?);
-        revoked_certs.push(crl::RevokedCertificate {
-            user_certificate: SerialNumber::new(serial_bytes).unwrap(),
-            revocation_date: x509::certificate::time_from_py(py, &py_revocation_date)?,
-            raw_crl_entry_extensions: x509::common::encode_extensions(
-                py,
-                &ka_vec,
-                &ka_bytes,
-                &py_revoked_cert.getattr(pyo3::intern!(py, "extensions"))?,
-                extensions::encode_extension,
-            )?,
-        });
-    }
+        .extract()?;
+    let revoked_certs: Vec<RawRevokedCertificate<'_>> = py_revoked_certs
+        .iter()
+        .map(|c| c.get().owned.borrow_dependent().clone())
+        .collect();
 
     let ka = cryptography_keepalive::KeepAlive::new();
 
     let py_issuer_name = builder.getattr(pyo3::intern!(py, "_issuer_name"))?;
-    let py_this_update = builder.getattr(pyo3::intern!(py, "_last_update"))?;
-    let py_next_update = builder.getattr(pyo3::intern!(py, "_next_update"))?;
+    let py_this_update = builder
+        .getattr(pyo3::intern!(py, "_last_update"))?
+        .extract()?;
+    let py_next_update = builder
+        .getattr(pyo3::intern!(py, "_next_update"))?
+        .extract()?;
     let tbs_cert_list = crl::TBSCertList {
         version: Some(1),
         signature: sigalg.clone(),

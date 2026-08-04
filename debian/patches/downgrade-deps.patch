@@ -1,43 +1,33 @@
 From: Andrey Rakhmatullin <wrar@debian.org>
-Date: Sat, 14 Feb 2026 18:36:38 +0500
+Date: Sat, 25 Apr 2026 22:34:40 +0500
 Subject: Update some requirement versions to sid/experimental ones.
 
 ---
- Cargo.toml                            | 10 +++++-----
- src/rust/cryptography-cffi/Cargo.toml |  2 +-
- 2 files changed, 6 insertions(+), 6 deletions(-)
+ Cargo.toml | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
 
 diff --git a/Cargo.toml b/Cargo.toml
-index a698cc1..bf425f5 100644
+index 06cb3f5..4520ee1 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -21,11 +21,11 @@ rust-version = "1.74.0"
- license = "Apache-2.0 OR BSD-3-Clause"
- 
+@@ -23,15 +23,15 @@ license = "Apache-2.0 OR BSD-3-Clause"
  [workspace.dependencies]
--asn1 = { version = "0.22.0", default-features = false }
--pyo3 = { version = "0.26", features = ["abi3"] }
--pyo3-build-config = { version = "0.26" }
--openssl = "0.10.74"
--openssl-sys = "0.9.110"
-+asn1 = { version = "0.23.0", default-features = false }
-+pyo3 = { version = ">=0.27,<0.29", features = ["abi3"] }
-+pyo3-build-config = { version = ">=0.27,<0.29" }
-+openssl = "0.10.73"
-+openssl-sys = "0.9.109"
+ asn1 = { version = "0.24.1", default-features = false }
+ base64 = "0.22"
+-cc = "1.2.63"
++cc = "1.2.60"
+ cfg-if = "1"
+ foreign-types = "0.3"
+ foreign-types-shared = "0.1"
+-openssl = "0.10.80"
+-openssl-sys = "0.9.116"
++openssl = "0.10.79"
++openssl-sys = "0.9.115"
+ pem = { version = "3", default-features = false }
+-pyo3 = { version = "0.29", features = ["abi3"] }
+-pyo3-build-config = { version = "0.29" }
++pyo3 = { version = ">=0.28,<0.30", features = ["abi3"] }
++pyo3-build-config = { version = ">=0.28,<0.30" }
+ self_cell = "1"
  
  [profile.release]
- overflow-checks = true
-diff --git a/src/rust/cryptography-cffi/Cargo.toml b/src/rust/cryptography-cffi/Cargo.toml
-index 0a01251..2ed9271 100644
---- a/src/rust/cryptography-cffi/Cargo.toml
-+++ b/src/rust/cryptography-cffi/Cargo.toml
-@@ -12,7 +12,7 @@ pyo3.workspace = true
- openssl-sys.workspace = true
- 
- [build-dependencies]
--cc = "1.2.37"
-+cc = "1.2.34"
- 
- [lints.rust]
- unexpected_cfgs = { level = "warn", check-cfg = ['cfg(python_implementation, values("CPython", "PyPy"))'] }

@@ -1,3 +1,34 @@
+python-cryptography (49.0.0-2) unstable; urgency=medium
+
+  * Backport the upstream fix for CVE-2026-69247 (Closes: #1143596).
+
+ -- Andrey Rakhmatullin <wrar@debian.org>  Wed, 05 Aug 2026 01:32:33 +0500
+
+python-cryptography (49.0.0-1) unstable; urgency=medium
+
+  * Upload to unstable.
+
+ -- Andrey Rakhmatullin <wrar@debian.org>  Wed, 15 Jul 2026 14:39:03 +0500
+
+python-cryptography (49.0.0-1~exp1) experimental; urgency=medium
+
+  * Upload to experimental.
+  * New upstream version.
+  * Support building against pyo3 0.29.
+
+ -- Andrey Rakhmatullin <wrar@debian.org>  Wed, 24 Jun 2026 00:27:00 +0500
+
+python-cryptography (47.0.0-1) unstable; urgency=medium
+
+  * New upstream version.
+    + Fix building with OpenSSL 4 (Closes: #1139232).
+  * Add overlooked B-D: librust-base64-0.22-dev.
+  * Update B-D from librust-asn1-0.23-dev to librust-asn1-0.24-dev.
+  * Switch to debhelper compat level 14.
+  * Add X-Style: black and reformat.
+
+ -- Andrey Rakhmatullin <wrar@debian.org>  Wed, 24 Jun 2026 00:01:10 +0500
+
 python-cryptography (46.0.7-1) unstable; urgency=medium
 
   * New upstream version.

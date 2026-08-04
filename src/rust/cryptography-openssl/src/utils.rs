@@ -2,10 +2,8 @@
 // 2.0, and the BSD License. See the LICENSE file in the root of this repository
 // for complete details.
 
-macro_rules! cstr_from_literal {
-    ($str:expr) => {
-        std::ffi::CStr::from_bytes_with_nul(concat!($str, "\0").as_bytes()).unwrap()
-    };
-}
+use crate::OpenSSLResult;
 
-pub(crate) use cstr_from_literal;
+pub fn bn_to_big_endian_bytes(b: &openssl::bn::BigNumRef) -> OpenSSLResult<Vec<u8>> {
+    b.to_vec_padded(b.num_bits() / 8 + 1)
+}
