@@ -14,3 +14,4 @@ pexip-digest-squeeze.patch
 pexip-aead-no-ctx-copy.patch
 # kill dodgy int patch after ~April 2030
 pexip-dodgy-int.patch
+CVE-2026-69249.patch
