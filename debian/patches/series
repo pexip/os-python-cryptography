@@ -1,7 +1,7 @@
 Use-local-python3-doc-inventory.patch
 drop-cffi-dep.patch
-
 downgrade-deps.patch
+0004-Don-t-leak-how-PKCS-7-encryptedKey-decryption-failed.patch
 0004-Adapt-the-upstream-changes-for-pyo3-0.27-PR-13708.patch
 pexip-downgrade-deps.patch
 pexip-ossl300-non-deprecated.patch

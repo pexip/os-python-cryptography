@@ -1,61 +1,65 @@
 Source: python-cryptography
 Maintainer: Pexip AS <packaging@pexip.com>
 XSBC-Pexip-Original-Maintainer: Debian Python Team <team+python@tracker.debian.org>
-XSBC-Pexip-Original-Uploaders: Jérémy Lal <kapouer@melix.org>,
-           Andrey Rakhmatullin <wrar@debian.org>,
+XSBC-Pexip-Original-Uploaders:
+ Jérémy Lal <kapouer@melix.org>,
+ Andrey Rakhmatullin <wrar@debian.org>,
 Section: python
-Build-Depends: cargo,
-               debhelper-compat (= 13),
-               dh-sequence-python3,
-               librust-asn1-0.23-dev (>= 0.23.0-2+pexip25u4),
-               librust-cc-1.2-dev,
-               librust-cfg-if-dev,
-               librust-foreign-types-0.3-dev,
-               librust-foreign-types-shared-0.1-dev,
-               librust-once-cell-dev,
-               librust-openssl-dev (>= 0.10.72-1+pexip25u5~),
-               librust-openssl-sys-dev (>= 0.9.107~),
-               librust-pem-3.0-dev,
-               librust-pyo3+default-dev (>= 0.27),
-               librust-pyo3+default-dev (<< 0.29),
-               librust-pyo3-dev (>= 0.27),
-               librust-pyo3-dev (<< 0.29),
-               librust-pyo3-build-config-dev (>= 0.27),
-               librust-pyo3-build-config-dev (<< 0.29),
-               librust-self-cell-dev,
-               libssl-dev,
-               pybuild-plugin-pyproject,
-               python3-all-dev,
-               python3-bcrypt <!nocheck>,
-               python3-certifi (>= 2024) <!nocheck>,
-               python3-cffi,
-               python3-cryptography-vectors (<< 46.0.8~) <!nocheck>,
-               python3-cryptography-vectors (>= 46.0.7~) <!nocheck>,
-               python3-maturin (>= 1.8.3),
-               python3-pretend <!nocheck>,
-               python3-pytest (>= 7.4.0) <!nocheck>,
-               python3-pytest-benchmark (>= 4.0) <!nocheck>,
-               python3-setuptools,
-Build-Depends-Indep: dh-sequence-sphinxdoc <!nodoc>,
-                     python3-doc <!nodoc>,
-                     python3-sphinx <!nodoc>,
-                     python3-sphinx-inline-tabs <!nodoc>,
-                     python3-sphinx-rtd-theme <!nodoc>,
+Build-Depends:
+ debhelper-compat (= 13),
+ dh-sequence-python3,
+ cargo,
+ librust-asn1-0.24-dev,
+ librust-base64-0.22-dev,
+ librust-cc-1.2-dev (>= 1.2.60~),
+ librust-cfg-if-dev,
+ librust-foreign-types-0.3-dev,
+ librust-foreign-types-shared-0.1-dev,
+ librust-once-cell-dev,
+ librust-openssl-dev (>= 0.10.79~),
+ librust-openssl-sys-dev (>= 0.9.115~),
+ librust-pem-3.0-dev,
+ librust-pyo3+default-dev (<< 0.30),
+ librust-pyo3+default-dev (>= 0.28),
+ librust-pyo3-build-config-dev (<< 0.30),
+ librust-pyo3-build-config-dev (>= 0.28),
+ librust-pyo3-dev (<< 0.30),
+ librust-pyo3-dev (>= 0.28),
+ librust-self-cell-dev,
+ libssl-dev,
+ pybuild-plugin-pyproject,
+ python3-all-dev,
+ python3-bcrypt <!nocheck>,
+ python3-certifi (>= 2024) <!nocheck>,
+ python3-cffi,
+ python3-cryptography-vectors (<< 49.0.1~) <!nocheck>,
+ python3-cryptography-vectors (>= 49.0.0~) <!nocheck>,
+ python3-maturin (>= 1.9.4),
+ python3-pretend <!nocheck>,
+ python3-pytest (>= 7.4.0) <!nocheck>,
+ python3-pytest-benchmark (>= 4.0) <!nocheck>,
+ python3-setuptools,
+Build-Depends-Indep:
+ dh-sequence-sphinxdoc <!nodoc>,
+ python3-doc <!nodoc>,
+ python3-sphinx <!nodoc>,
+ python3-sphinx-inline-tabs <!nodoc>,
+ python3-sphinx-rtd-theme <!nodoc>,
 Standards-Version: 4.7.4
 Vcs-Browser: https://salsa.debian.org/python-team/packages/python-cryptography
 Vcs-Git: https://salsa.debian.org/python-team/packages/python-cryptography.git
 Homepage: https://cryptography.io/
 Testsuite: autopkgtest-pkg-pybuild
+X-Style: black
 XS-Pexip-Upstream: http://deb.debian.org/debian/ forky
 
 Package: python3-cryptography
 Architecture: any
-Depends: python3-bcrypt,
-         ${misc:Depends},
-         ${python3:Depends},
-         ${shlibs:Depends},
-Suggests: python-cryptography-doc,
-          python3-cryptography-vectors,
+Depends:
+ python3-bcrypt,
+Suggests:
+ python-cryptography-doc,
+ python3-cryptography-vectors,
 Description: Python library exposing cryptographic recipes and primitives
  The cryptography library is designed to be a "one-stop-shop" for
  all your cryptographic needs in Python.
@@ -74,9 +78,8 @@ Description: Python library exposing cryptographic recipes and primitives
 Package: python-cryptography-doc
 Architecture: all
 Section: doc
-Depends: ${misc:Depends},
-         ${sphinxdoc:Depends},
-Built-Using: ${sphinxdoc:Built-Using},
+Built-Using:
+ ${sphinxdoc:Built-Using},
 Description: Python library exposing cryptographic recipes and primitives (documentation)
  The cryptography library is designed to be a "one-stop-shop" for
  all your cryptographic needs in Python.

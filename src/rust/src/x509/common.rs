@@ -10,7 +10,7 @@ use cryptography_x509::extensions::{
     AccessDescription, DuplicateExtensionsError, Extension, Extensions, RawExtensions,
 };
 use cryptography_x509::name::{GeneralName, Name, NameReadable, OtherName, UnvalidatedIA5String};
-use pyo3::types::{IntoPyDict, PyAnyMethods, PyListMethods};
+use pyo3::types::{IntoPyDict, PyAnyMethods, PyListMethods, PyTzInfoAccess};
 
 use crate::asn1::{oid_to_py_oid, py_oid_to_oid};
 use crate::error::{CryptographyError, CryptographyResult};
@@ -118,6 +118,15 @@ pub(crate) fn encode_name_bytes<'p>(
     let name = encode_name(py, &ka, py_name)?;
     let result = asn1::write_single(&name)?;
     Ok(pyo3::types::PyBytes::new(py, &result))
+}
+
+#[pyo3::pyfunction]
+pub(crate) fn parse_name_bytes<'p>(
+    py: pyo3::Python<'p>,
+    data: &[u8],
+) -> CryptographyResult<pyo3::Bound<'p, pyo3::PyAny>> {
+    let name = asn1::parse_single::<NameReadable<'_>>(data)?;
+    parse_name(py, &name)
 }
 
 pub(crate) fn encode_general_names<'a>(
@@ -393,7 +402,7 @@ pub(crate) fn parse_and_cache_extensions<
                 Err(DuplicateExtensionsError(oid)) => {
                     let oid_obj = oid_to_py_oid(py, &oid)?;
                     return Err(exceptions::DuplicateExtension::new_err((
-                        format!("Duplicate {} extension found", &oid),
+                        format!("Duplicate {} extension found", oid),
                         oid_obj.unbind(),
                     )));
                 }
@@ -494,47 +503,60 @@ pub(crate) fn datetime_to_py<'p>(
     py: pyo3::Python<'p>,
     dt: &asn1::DateTime,
 ) -> pyo3::PyResult<pyo3::Bound<'p, pyo3::PyAny>> {
-    types::DATETIME_DATETIME.get(py)?.call1((
-        dt.year(),
-        dt.month(),
-        dt.day(),
-        dt.hour(),
-        dt.minute(),
-        dt.second(),
-    ))
-}
-
-pub(crate) fn datetime_to_py_utc<'p>(
-    py: pyo3::Python<'p>,
-    dt: &asn1::DateTime,
-) -> pyo3::PyResult<pyo3::Bound<'p, pyo3::PyAny>> {
-    let timezone = types::DATETIME_TIMEZONE_UTC.get(py)?;
-    types::DATETIME_DATETIME.get(py)?.call1((
-        dt.year(),
+    let py_datetime = pyo3::types::PyDateTime::new(
+        py,
+        dt.year().into(),
         dt.month(),
         dt.day(),
         dt.hour(),
         dt.minute(),
         dt.second(),
         0,
-        timezone,
-    ))
+        None,
+    )?;
+    Ok(py_datetime.into_any())
 }
 
-pub(crate) fn py_to_datetime(
+pub(crate) fn datetime_to_py_utc_with_microseconds<'p>(
+    py: pyo3::Python<'p>,
+    dt: &asn1::DateTime,
+    ms: u32,
+) -> pyo3::PyResult<pyo3::Bound<'p, pyo3::PyAny>> {
+    let year = dt.year().into();
+    let month = dt.month();
+    let day = dt.day();
+    let hour = dt.hour();
+    let min = dt.minute();
+    let sec = dt.second();
+    let tzinfo = pyo3::types::PyTzInfo::utc(py)?.to_owned();
+    let py_datetime =
+        pyo3::types::PyDateTime::new(py, year, month, day, hour, min, sec, ms, Some(&tzinfo))?;
+    Ok(py_datetime.into_any())
+}
+
+pub(crate) fn datetime_to_py_utc<'p>(
+    py: pyo3::Python<'p>,
+    dt: &asn1::DateTime,
+) -> pyo3::PyResult<pyo3::Bound<'p, pyo3::PyAny>> {
+    datetime_to_py_utc_with_microseconds(py, dt, 0)
+}
+
+// Convert Python's datetime objects to a tuple of `asn1::DateTime` and
+// microseconds.
+pub(crate) fn py_to_datetime_with_microseconds(
     py: pyo3::Python<'_>,
-    val: pyo3::Bound<'_, pyo3::PyAny>,
-) -> pyo3::PyResult<asn1::DateTime> {
+    val: pyo3::Bound<'_, pyo3::types::PyDateTime>,
+) -> pyo3::PyResult<(asn1::DateTime, Option<u32>)> {
     // We treat naive datetimes as UTC times, while aware datetimes get
     // normalized to UTC before conversion.
-    let val_utc = if val.getattr(pyo3::intern!(py, "tzinfo"))?.is_none() {
-        val
+    let val_utc = if val.get_tzinfo().is_none() {
+        val.into_any()
     } else {
-        let utc = types::DATETIME_TIMEZONE_UTC.get(py)?;
+        let utc = pyo3::types::PyTzInfo::utc(py)?;
         val.call_method1(pyo3::intern!(py, "astimezone"), (utc,))?
     };
 
-    Ok(asn1::DateTime::new(
+    let datetime = asn1::DateTime::new(
         val_utc.getattr(pyo3::intern!(py, "year"))?.extract()?,
         val_utc.getattr(pyo3::intern!(py, "month"))?.extract()?,
         val_utc.getattr(pyo3::intern!(py, "day"))?.extract()?,
@@ -542,16 +564,35 @@ pub(crate) fn py_to_datetime(
         val_utc.getattr(pyo3::intern!(py, "minute"))?.extract()?,
         val_utc.getattr(pyo3::intern!(py, "second"))?.extract()?,
     )
-    .unwrap())
+    .unwrap();
+
+    let microseconds: u32 = val_utc
+        .getattr(pyo3::intern!(py, "microsecond"))?
+        .extract()?;
+    let microseconds = if microseconds > 0 {
+        Some(microseconds)
+    } else {
+        None
+    };
+    Ok((datetime, microseconds))
+}
+
+pub(crate) fn py_to_datetime(
+    py: pyo3::Python<'_>,
+    val: pyo3::Bound<'_, pyo3::types::PyDateTime>,
+) -> pyo3::PyResult<asn1::DateTime> {
+    let (datetime, _) = py_to_datetime_with_microseconds(py, val)?;
+    Ok(datetime)
 }
 
 pub(crate) fn datetime_now(py: pyo3::Python<'_>) -> pyo3::PyResult<asn1::DateTime> {
-    let utc = types::DATETIME_TIMEZONE_UTC.get(py)?;
+    let utc = pyo3::types::PyTzInfo::utc(py)?;
 
     py_to_datetime(
         py,
         types::DATETIME_DATETIME
             .get(py)?
-            .call_method1(pyo3::intern!(py, "now"), (utc,))?,
+            .call_method1(pyo3::intern!(py, "now"), (utc,))?
+            .extract()?,
     )
 }

@@ -72,13 +72,14 @@ the root of trust:
     >>> from cryptography.x509 import Certificate, DNSName, load_pem_x509_certificates
     >>> from cryptography.x509.verification import PolicyBuilder, Store
     >>> import certifi
-    >>> from datetime import datetime
+    >>> from datetime import datetime, timezone
     >>> with open(certifi.where(), "rb") as pems:
     ...    store = Store(load_pem_x509_certificates(pems.read()))
     >>> builder = PolicyBuilder().store(store)
     >>> # See the documentation on `time` below for more details. If
     >>> # significant time passes between creating a verifier and performing a
     >>> # verification, you may encounter issues with certificate expiration.
+    >>> verification_time = datetime.now(timezone.utc)  # doctest: +SKIP
     >>> builder = builder.time(verification_time)
     >>> verifier = builder.build_server_verifier(DNSName("cryptography.io"))
     >>> # NOTE: peer and untrusted_intermediates are Certificate and
@@ -314,15 +315,12 @@ the root of trust:
     .. note:: Calling any of the builder methods (:meth:`require_not_present`, :meth:`may_be_present`, or :meth:`require_present`)
         multiple times with the same extension type will raise an exception.
 
-    .. note:: Currently only the following extension types are supported in the ExtensionPolicy API:
-        :class:`~cryptography.x509.AuthorityInformationAccess`,
-        :class:`~cryptography.x509.AuthorityKeyIdentifier`,
-        :class:`~cryptography.x509.SubjectKeyIdentifier`,
-        :class:`~cryptography.x509.KeyUsage`,
-        :class:`~cryptography.x509.SubjectAlternativeName`,
-        :class:`~cryptography.x509.BasicConstraints`,
-        :class:`~cryptography.x509.NameConstraints`,
-        :class:`~cryptography.x509.ExtendedKeyUsage`.
+    .. versionchanged:: 49.0.0
+        Any extension type may now be used with the builder methods.
+
+    .. note:: If a present extension's value cannot be parsed into a known
+        Python object, it is passed to the validator callback as an
+        :class:`~cryptography.x509.UnrecognizedExtension`.
 
     .. staticmethod:: permit_all()
 
@@ -353,7 +351,7 @@ the root of trust:
 
         Specifies that the extension identified by `extension_type` must not be present (must be absent).
 
-        :param type[ExtensionType] extension_type: The extension_type of the extension that must not be present.
+        :param extension_type: The extension type of the extension that must not be present.
 
         :returns: An instance of :class:`ExtensionPolicy`
 
@@ -367,7 +365,7 @@ the root of trust:
         when :meth:`ClientVerifier.verify` or :meth:`ServerVerifier.verify` is called on a verifier
         that uses the extension policy. For details on the callback signature, see :type:`MaybeExtensionValidatorCallback`.
 
-        :param type[ExtensionType] extension_type: A concrete class derived from :type:`~cryptography.x509.ExtensionType`
+        :param extension_type: A concrete class derived from :class:`~cryptography.x509.ExtensionType`
             indicating which extension may be present.
         :param Criticality criticality: The criticality of the extension
         :param validator_cb: An optional Python callback to validate the extension value.
@@ -385,7 +383,7 @@ the root of trust:
         when :meth:`ClientVerifier.verify` or :meth:`ServerVerifier.verify` is called on a verifier
         that uses the extension policy. For details on the callback signature, see :type:`PresentExtensionValidatorCallback`.
 
-        :param type[ExtensionType] extension_type: A concrete class derived from :type:`~cryptography.x509.ExtensionType`
+        :param extension_type: A concrete class derived from :class:`~cryptography.x509.ExtensionType`
             indicating which extension is required to be present.
         :param Criticality criticality: The criticality of the extension
         :param validator_cb: An optional Python callback to validate the extension value.
