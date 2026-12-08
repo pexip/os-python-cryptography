@@ -6,7 +6,7 @@ XSBC-Pexip-Original-Uploaders:
  Andrey Rakhmatullin <wrar@debian.org>,
 Section: python
 Build-Depends:
- debhelper-compat (= 13),
+ debhelper-compat (= 14),
  dh-sequence-python3,
  cargo,
  librust-asn1-0.24-dev,

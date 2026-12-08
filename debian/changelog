@@ -1,3 +1,9 @@
+python-cryptography (49.0.0-2+deb14u0+pexip25u2) pexip-trixie; urgency=medium
+
+  * d/control: use debcompat 14 to avoid missing deps
+
+ -- Huw Jones <huw@pexip.com>  Tue, 08 Dec 2026 21:15:06 +0000
+
 python-cryptography (49.0.0-2+deb14u0+pexip25u1) pexip-trixie; urgency=medium
 
   * New upstream release
@@ -6,7 +12,7 @@ python-cryptography (49.0.0-2+deb14u0+pexip25u1) pexip-trixie; urgency=medium
   * d/p: add FIPS pqc probe
   * d/p: add SP800-56A patch
 
- -- Huw Jones <huw@pexip.com>  Thu, 03 Dec 2026 16:02:51 +0000
+ -- Huw Jones <huw@pexip.com>  Thu, 08 Dec 2026 16:02:51 +0000
 
 python-cryptography (49.0.0-2) unstable; urgency=medium
 
