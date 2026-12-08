@@ -34,7 +34,7 @@ Build-Depends:
  python3-cffi,
  python3-cryptography-vectors (<< 49.0.1~) <!nocheck>,
  python3-cryptography-vectors (>= 49.0.0~) <!nocheck>,
- python3-maturin (>= 1.9.4),
+ python3-maturin (>= 1.8.3),
  python3-pretend <!nocheck>,
  python3-pytest (>= 7.4.0) <!nocheck>,
  python3-pytest-benchmark (>= 4.0) <!nocheck>,
