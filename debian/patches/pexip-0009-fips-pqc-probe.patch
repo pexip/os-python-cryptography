@@ -1,0 +1,45 @@
+Probe the FIPS module for ML-KEM/ML-DSA support.
+
+As of writing, our FIPS module is older than our OpenSSL module, and therefore
+the version cannot be relied on to determine whether an algorithm is available.
+--- a/src/cryptography/hazmat/backends/openssl/backend.py
++++ b/src/cryptography/hazmat/backends/openssl/backend.py
+@@ -273,18 +273,34 @@ class Backend:
+         )
+ 
+     def mlkem_supported(self) -> bool:
+-        return (
++        if not (
+             rust_openssl.CRYPTOGRAPHY_IS_AWSLC
+             or rust_openssl.CRYPTOGRAPHY_IS_BORINGSSL
+             or rust_openssl.CRYPTOGRAPHY_OPENSSL_350_OR_GREATER
+-        )
++        ):
++            return False
++        # The FIPS provider may be older than libcrypto and lack the
++        # algorithm, so probe it rather than trusting the library version.
++        if self._fips_enabled:
++            try:
++                rust_openssl.mlkem.generate_mlkem768_key()
++            except Exception:
++                return False
++        return True
+ 
+     def mldsa_supported(self) -> bool:
+-        return (
++        if not (
+             rust_openssl.CRYPTOGRAPHY_IS_AWSLC
+             or rust_openssl.CRYPTOGRAPHY_IS_BORINGSSL
+             or rust_openssl.CRYPTOGRAPHY_OPENSSL_350_OR_GREATER
+-        )
++        ):
++            return False
++        if self._fips_enabled:
++            try:
++                rust_openssl.mldsa.generate_mldsa44_key()
++            except Exception:
++                return False
++        return True
+ 
+     def ed25519_supported(self) -> bool:
+         return True
