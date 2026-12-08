@@ -1,0 +1,46 @@
+FIPS: teach DH tests about SP800-56A parameter validation
+
+The FIPS provider's EVP_PKEY_param_check rejects non-approved groups, and we
+cannot use the legacy DH_check, so skip tests that load such parameters.
+--- python-cryptography.orig/tests/hazmat/primitives/test_dh.py
++++ python-cryptography/tests/hazmat/primitives/test_dh.py
+@@ -450,6 +450,7 @@ class TestDH:
+         # Ensure this doesn't raise.
+         k.parameters().generate_private_key().exchange(k)
+ 
++    @pytest.mark.skip_fips(reason="non-FIPS parameters")
+     def test_public_key_equality(self, backend):
+         key_bytes = load_vectors_from_file(
+             os.path.join("asymmetric", "DH", "dhpub.pem"),
+@@ -471,6 +472,7 @@ class TestDH:
+         with pytest.raises(TypeError):
+             key1 < key2  # type: ignore[operator]
+ 
++    @pytest.mark.skip_fips(reason="non-FIPS parameters")
+     def test_public_key_copy(self):
+         key_bytes = load_vectors_from_file(
+             os.path.join("asymmetric", "DH", "dhpub.pem"),
+@@ -482,6 +484,7 @@ class TestDH:
+ 
+         assert key1 == key2
+ 
++    @pytest.mark.skip_fips(reason="non-FIPS parameters")
+     def test_public_key_deepcopy(self):
+         key_bytes = load_vectors_from_file(
+             os.path.join("asymmetric", "DH", "dhpub.pem"),
+@@ -924,6 +927,7 @@ class TestDHParameterSerialization:
+             ),
+         ],
+     )
++    @pytest.mark.skip_fips(reason="non-FIPS parameters")
+     def test_parameter_bytes_match(
+         self, param_path, loader_func, encoding, backend, is_dhx
+     ):
+@@ -963,6 +967,7 @@ class TestDHParameterSerialization:
+             ),
+         ],
+     )
++    @pytest.mark.skip_fips(reason="non-FIPS parameters")
+     def test_public_bytes_values(
+         self, param_path, loader_func, vec_path, backend
+     ):

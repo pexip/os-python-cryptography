@@ -13,3 +13,4 @@ pexip-0007-digest-squeeze.patch
 # kill dodgy int patch after ~April 2030
 pexip-0008-dodgy-int.patch
 pexip-0009-fips-pqc-probe.patch
+pexip-0010-sp800-56a.patch
