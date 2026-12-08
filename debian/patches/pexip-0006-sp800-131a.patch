@@ -69,7 +69,7 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
          assert h.algorithm is alg
 --- python-cryptography.orig/tests/hazmat/primitives/test_kbkdf.py
 +++ python-cryptography/tests/hazmat/primitives/test_kbkdf.py
-@@ -40,7 +40,7 @@ class TestKBKDFHMAC:
+@@ -41,7 +41,7 @@ def test_invalid_key(self, backend):
              backend=backend,
          )
  
@@ -78,7 +78,7 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
  
          kdf = KBKDFHMAC(
              hashes.SHA256(),
-@@ -56,7 +56,7 @@ class TestKBKDFHMAC:
+@@ -57,7 +57,7 @@ def test_invalid_key(self, backend):
          )
  
          with pytest.raises(InvalidKey):
@@ -87,7 +87,7 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
  
      def test_already_finalized(self, backend):
          kdf = KBKDFHMAC(
-@@ -72,10 +72,10 @@ class TestKBKDFHMAC:
+@@ -73,10 +73,10 @@ def test_already_finalized(self, backend):
              backend=backend,
          )
  
@@ -100,7 +100,7 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
  
          kdf = KBKDFHMAC(
              hashes.SHA256(),
-@@ -90,10 +90,10 @@ class TestKBKDFHMAC:
+@@ -91,10 +91,10 @@ def test_already_finalized(self, backend):
              backend=backend,
          )
  
@@ -113,7 +113,7 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
  
          kdf = KBKDFHMAC(
              hashes.SHA256(),
-@@ -107,10 +107,10 @@ class TestKBKDFHMAC:
+@@ -108,10 +108,10 @@ def test_already_finalized(self, backend):
              None,
              backend=backend,
          )
@@ -124,9 +124,54 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
 -            kdf.verify(b"material", key)
 +            kdf.verify(b"longer-material", key)
  
-     def test_key_length(self, backend):
+     def test_derive_into(self, backend):
          kdf = KBKDFHMAC(
-@@ -489,8 +489,8 @@ class TestKBKDFHMAC:
+@@ -127,7 +127,7 @@ def test_derive_into(self, backend):
+             backend=backend,
+         )
+         buf = bytearray(32)
+-        n = kdf.derive_into(b"material", buf)
++        n = kdf.derive_into(b"longer-material", buf)
+         assert n == 32
+         # Verify the output matches what derive would produce
+         kdf2 = KBKDFHMAC(
+@@ -142,7 +142,7 @@ def test_derive_into(self, backend):
+             None,
+             backend=backend,
+         )
+-        expected = kdf2.derive(b"material")
++        expected = kdf2.derive(b"longer-material")
+         assert buf == expected
+ 
+     @pytest.mark.parametrize(("buflen", "outlen"), [(31, 32), (33, 32)])
+@@ -161,7 +161,7 @@ def test_derive_into_buffer_incorrect_size(self, buflen, outlen, backend):
+         )
+         buf = bytearray(buflen)
+         with pytest.raises(ValueError, match="buffer must be"):
+-            kdf.derive_into(b"material", buf)
++            kdf.derive_into(b"longer-material", buf)
+ 
+     def test_derive_into_already_finalized(self, backend):
+         kdf = KBKDFHMAC(
+@@ -177,7 +177,7 @@ def test_derive_into_already_finalized(self, backend):
+             backend=backend,
+         )
+         buf = bytearray(32)
+-        kdf.derive_into(b"material", buf)
++        kdf.derive_into(b"longer-material", buf)
+         with pytest.raises(AlreadyFinalized):
+             kdf.derive_into(b"material2", buf)
+ 
+@@ -401,7 +401,7 @@ def test_invalid_break_location(self, backend):
+                 backend=backend,
+                 break_location=18,
+             )
+-            kdf.derive(b"input key")
++            kdf.derive(b"longer-input-key")
+ 
+     def test_ignored_break_location_before(self, backend):
+         with pytest.raises(
+@@ -537,8 +537,8 @@ def test_buffer_protocol(self, backend):
              backend=backend,
          )
  
@@ -139,7 +184,7 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
  class TestKBKDFCMAC:
 --- python-cryptography.orig/tests/hazmat/primitives/test_hkdf.py
 +++ python-cryptography/tests/hazmat/primitives/test_hkdf.py
-@@ -119,8 +119,8 @@ class TestHKDF:
+@@ -119,8 +119,8 @@ def test_derive_long_output(self, backend):
          hkdf = HKDF(
              hashes.SHA256(),
              int(vector["l"]),
@@ -150,7 +195,16 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
              backend=backend,
          )
          ikm = binascii.unhexlify(vector["ikm"])
-@@ -134,8 +134,8 @@ class TestHKDF:
+@@ -130,7 +130,7 @@ def test_private_extract_exists(self):
+     def test_private_extract_exists(self):
+         # This was DeprecatedIn47 but we can't raise a warning
+         # because the scapy tests are fragile butterflies
+-        hkdf = HKDF(hashes.SHA256(), 32, salt=b"0", info=None)
++        hkdf = HKDF(hashes.SHA256(), 32, salt=b"sp800-131a-salt", info=None)
+         prk = hkdf._extract(b"0")  # type:ignore[attr-defined]
+         assert len(prk) == 32
+ 
+@@ -141,8 +141,8 @@ def test_buffer_protocol(self, backend):
          hkdf = HKDF(
              hashes.SHA256(),
              int(vector["l"]),
@@ -161,7 +215,7 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
              backend=backend,
          )
          ikm = bytearray(binascii.unhexlify(vector["ikm"]))
-@@ -207,10 +207,10 @@ class TestHKDFExpand:
+@@ -237,10 +237,10 @@ def test_already_finalized(self, backend):
          info = binascii.unhexlify(b"f0f1f2f3f4f5f6f7f8f9")
          hkdf = HKDFExpand(hashes.SHA256(), 42, info, backend)
  
@@ -176,7 +230,7 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
          info = binascii.unhexlify(b"f0f1f2f3f4f5f6f7f8f9")
 --- python-cryptography.orig/tests/hazmat/primitives/utils.py
 +++ python-cryptography/tests/hazmat/primitives/utils.py
-@@ -245,6 +245,8 @@ def generate_hmac_test(param_loader, pat
+@@ -252,6 +252,8 @@ def generate_hmac_test(param_loader, pat
  
  def hmac_test(backend, algorithm, params):
      msg, md, key = params
@@ -185,7 +239,7 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
      h = hmac.HMAC(binascii.unhexlify(key), algorithm, backend=backend)
      h.update(binascii.unhexlify(msg))
      assert h.finalize() == binascii.unhexlify(md.encode("ascii"))
-@@ -331,6 +333,8 @@ def aead_tag_exception_test(backend, cip
+@@ -338,6 +338,8 @@ def aead_tag_exception_test(backend, cip
  
  
  def hkdf_derive_test(backend, algorithm, params):
@@ -201,10 +255,10 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
  
  use cryptography_crypto::constant_time;
 +use cryptography_openssl::fips;
- use pyo3::types::PyBytesMethods;
  use openssl::mac as ossl_mac;
  
-@@ -30,10 +31,16 @@ impl Hmac {
+ use crate::backend::hashes::message_digest_from_algorithm;
+@@ -29,10 +29,16 @@ impl Hmac {
          let md = message_digest_from_algorithm(py, algorithm)?;
          let mut ctx = ossl_mac::MacCtx::new(&ossl_mac::Mac::hmac())?;
          ctx.init_digest(key, &md).map_err(|_| {
@@ -232,13 +286,15 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
  use base64::engine::Engine;
  use cryptography_crypto::constant_time;
 +use cryptography_openssl::fips;
- use pyo3::types::{PyAnyMethods, PyBytesMethods};
+ use pyo3::types::{PyAnyMethods, PyBytesMethods, PyTypeMethods};
  
- use crate::backend::hashes;
-@@ -484,6 +485,13 @@ impl Hkdf {
+ use crate::asn1::py_uint_to_be_bytes_with_length;
+@@ -1057,6 +1057,16 @@ impl Hkdf {
+                 )),
+             ));
          }
- 
-         let salt = if let Some(salt) = salt {
++
++        if let Some(salt) = &salt {
 +            if fips::is_enabled() && salt.as_bytes(py).len() < 14 {
 +                return Err(CryptographyError::from(
 +                    pyo3::exceptions::PyValueError::new_err(
@@ -246,9 +302,10 @@ FIPS: teach HMAC/HKDF code and tests about SP800-131a
 +                    )
 +                ));
 +            }
-             salt
-         } else {
-             pyo3::types::PyBytes::new_with(py, digest_size, |_| Ok(()))?.into()
++        }
+ 
+         Ok(Hkdf {
+             algorithm,
 --- python-cryptography.orig/tests/bench/test_hkdf.py
 +++ python-cryptography/tests/bench/test_hkdf.py
 @@ -11,7 +11,7 @@ def test_hkdf(benchmark):

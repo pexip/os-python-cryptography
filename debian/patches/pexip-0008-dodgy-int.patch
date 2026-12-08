@@ -12,7 +12,7 @@ Tolerate OpenSSL 1.0's dodgy serialisation of serial numbers.
  pub struct TbsCertificate<'a> {
 --- a/src/rust/src/x509/certificate.rs
 +++ b/src/rust/src/x509/certificate.rs
-@@ -1044,7 +1044,7 @@ pub(crate) fn create_x509_certificate(
+@@ -1070,7 +1070,7 @@ pub(crate) fn create_x509_certificate(
              .getattr(pyo3::intern!(py, "_version"))?
              .getattr(pyo3::intern!(py, "value"))?
              .extract()?,
@@ -23,7 +23,7 @@ Tolerate OpenSSL 1.0's dodgy serialisation of serial numbers.
          validity: cryptography_x509::certificate::Validity {
 --- a/src/rust/src/pkcs7.rs
 +++ b/src/rust/src/pkcs7.rs
-@@ -136,7 +136,7 @@ fn encrypt_and_serialize<'p>(
+@@ -140,7 +140,7 @@ fn encrypt_and_serialize<'p>(
              version: 0,
              issuer_and_serial_number: pkcs7::IssuerAndSerialNumber {
                  issuer: cert.get().raw.borrow_dependent().tbs_cert.issuer.clone(),
@@ -32,7 +32,7 @@ Tolerate OpenSSL 1.0's dodgy serialisation of serial numbers.
              },
              key_encryption_algorithm: AlgorithmIdentifier {
                  oid: asn1::DefinedByMarker::marker(),
-@@ -247,7 +247,7 @@ fn decrypt_der<'p>(
+@@ -251,7 +251,7 @@ fn decrypt_der<'p>(
              // Get recipients, and the one matching with the given certificate (if any)
              let mut recipient_infos = enveloped_data.recipient_infos.unwrap_read().clone();
              let recipient_certificate = certificate.get().raw.borrow_dependent();
@@ -41,7 +41,7 @@ Tolerate OpenSSL 1.0's dodgy serialisation of serial numbers.
              let recipient_issuer = recipient_certificate.tbs_cert.issuer.clone();
              let found_recipient_info = recipient_infos.find(|info| {
                  info.issuer_and_serial_number.serial_number == recipient_serial_number
-@@ -585,7 +585,7 @@ fn sign_and_serialize<'p>(
+@@ -602,7 +602,7 @@ fn sign_and_serialize<'p>(
              version: 1,
              issuer_and_serial_number: pkcs7::IssuerAndSerialNumber {
                  issuer: cert.raw.borrow_dependent().tbs_cert.issuer.clone(),
@@ -63,7 +63,7 @@ Tolerate OpenSSL 1.0's dodgy serialisation of serial numbers.
  
 --- a/tests/x509/test_x509.py
 +++ b/tests/x509/test_x509.py
-@@ -6960,3 +6960,81 @@ def test_load_pem_x509_certificates():
+@@ -7308,3 +7308,81 @@ def test_load_pem_x509_certificates():
      assert len(certs) == 2
      assert certs[0].serial_number == 16160
      assert certs[1].serial_number == 146039

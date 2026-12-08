@@ -2,16 +2,13 @@ Use-local-python3-doc-inventory.patch
 drop-cffi-dep.patch
 downgrade-deps.patch
 0004-Don-t-leak-how-PKCS-7-encryptedKey-decryption-failed.patch
-0004-Adapt-the-upstream-changes-for-pyo3-0.27-PR-13708.patch
-pexip-downgrade-deps.patch
-pexip-ossl300-non-deprecated.patch
-pexip-docs-no-inline-tags.patch
-pexip-pyopenssl-bindings.patch
-pexip-ssl_security_level.patch
-pexip-rsa-sp800-56b.patch
-pexip-sp800-131a.patch
-pexip-digest-squeeze.patch
-pexip-aead-no-ctx-copy.patch
+
+pexip-0001-fix-deps.patch
+pexip-0002-ossl300-non-deprecated.patch
+pexip-0003-docs-no-inline-tags.patch
+pexip-0004-pyopenssl-bindings.patch
+pexip-0005-ssl_security_level.patch
+pexip-0006-sp800-131a.patch
+pexip-0007-digest-squeeze.patch
 # kill dodgy int patch after ~April 2030
-pexip-dodgy-int.patch
-CVE-2026-69249.patch
+pexip-0008-dodgy-int.patch

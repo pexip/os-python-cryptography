@@ -1,7 +1,7 @@
 docs: remove dependency on sphinx_inline_tabs
 --- a/docs/conf.py
 +++ b/docs/conf.py
-@@ -47,7 +47,7 @@
+@@ -47,7 +47,7 @@ extensions = [
      "sphinx.ext.linkcode",
      "cryptography-docs",
      "sphinx_rtd_theme",
@@ -9,10 +9,10 @@ docs: remove dependency on sphinx_inline_tabs
 +#    "sphinx_inline_tabs",
  ]
  
- if spelling is not None:
+ doctest_global_setup = """
 --- a/pyproject.toml
 +++ b/pyproject.toml
-@@ -71,7 +71,7 @@
+@@ -78,7 +78,7 @@ test-randomorder = [{include-group = "te
  docs = [
      "sphinx >=5.3.0",
      "sphinx-rtd-theme >=3.0.0",
