@@ -14,3 +14,8 @@ pexip-0007-digest-squeeze.patch
 pexip-0008-dodgy-int.patch
 pexip-0009-fips-pqc-probe.patch
 pexip-0010-sp800-56a.patch
+
+upstream-ssh-pkey-encoding-rs.patch
+upstream-ssh-mldsa44-ed25519-01.patch
+upstream-ssh-mldsa44-ed25519-02.patch
+upstream-ssh-mldsa44-ed25519-03.patch
